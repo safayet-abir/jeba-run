@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>JEBA run guide</title>
+<meta name="claude:search" content="A live GPS run guide for a GPS art route that writes the word JEBA across city streets. A 3D night-city map shows the glowing route, flowing arrows for the direction to run, your live position, the next turn with distance, turnaround points and progress letter by letter. Works like turn-by-turn sat-nav for runners; you can also load any GPX route, preview it as a fly-through or simulate a run.">
+<meta name="theme-color" content="#05070d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#05070d;--ink:#eef2f8;--mute:#8d97aa;--glass:rgba(10,14,26,.74);--line:rgba(255,255,255,.09);--run:#ff5a1f;--run2:#ffb347;--you:#36f1cd;--con:#4aa8ff;--bad:#ff5a6e;--gold:#ffd28a;
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,label:focus-visible{outline:3px solid var(--you);outline-offset:2px}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 20px;border-radius:16px;font-weight:700;font-size:17px;background:rgba(255,255,255,.07);border:1px solid var(--line);transition:transform .15s,background .2s}
+.btn:active{transform:scale(.97)}
+.btn.main{background:linear-gradient(135deg,var(--run),#ff2e63);border:0;color:#fff;box-shadow:0 10px 30px rgba(255,90,31,.35);font-size:19px;min-height:60px}
+.btn svg{width:22px;height:22px;flex:none}
+.muted{color:var(--mute)}
+small,.small{font-size:13px}
+
+/* intro */
+#intro{position:fixed;z-index:5;left:calc(16px + var(--sl));top:calc(16px + var(--st));bottom:calc(16px + var(--sb));width:min(430px,calc(100% - 32px));border-radius:28px;padding:26px 24px 20px;display:flex;flex-direction:column;gap:16px;overflow:auto;transition:opacity .5s,transform .6s cubic-bezier(.2,.8,.2,1)}
+#intro.gone{opacity:0;transform:translateX(-30px) scale(.98);pointer-events:none}
+.kick{font-size:14px;color:var(--run2);font-weight:600}
+#rname{font-size:clamp(56px,13vw,96px);line-height:.9;font-weight:900;font-stretch:125%;margin:2px 0 0;letter-spacing:-.02em;background:linear-gradient(180deg,#fff 20%,#ffc7a6 60%,var(--run));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 24px rgba(255,90,31,.35))}
+.figs{display:flex;gap:22px;flex-wrap:wrap}
+.figs b{display:block;font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.figs span{font-size:13px;color:var(--mute)}
+.strip{display:flex;height:34px;border-radius:10px;overflow:hidden;gap:2px}
+.strip i{display:grid;place-items:center;font-style:normal;font-weight:900;font-size:15px;color:#fff;background:rgba(74,168,255,.22)}
+.strip i.L{background:linear-gradient(180deg,var(--run2),var(--run))}
+.ends{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:14px}
+.ends i{width:10px;height:10px;border-radius:50%;margin-top:6px;background:var(--you)}
+.ends i.f{background:var(--run)}
+.lab{font-size:13px;color:var(--mute);margin-bottom:6px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-size:14px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--ink);color:#0a0d16;border-color:var(--ink)}
+.acts{display:grid;gap:10px}
+.acts .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.note{font-size:13px;color:var(--mute);line-height:1.45}
+.warn{border-radius:14px;padding:12px 14px;background:rgba(255,90,110,.12);border:1px solid rgba(255,90,110,.35);font-size:14px}
+.warn[hidden],[hidden]{display:none!important}
+#resume{border-radius:14px;padding:12px 14px;background:rgba(54,241,205,.1);border:1px solid rgba(54,241,205,.35);display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:14px}
+#resume .btn{min-height:42px;font-size:15px}
+
+/* HUD */
+#hud{position:fixed;inset:0;z-index:4;pointer-events:none}
+#hud>*{pointer-events:auto}
+#turn{position:absolute;top:calc(12px + var(--st));left:calc(12px + var(--sl));right:calc(12px + var(--sr));max-width:560px;margin-inline:auto;border-radius:26px;padding:14px 16px;display:grid;grid-template-columns:76px minmax(0,1fr);gap:4px 16px;align-items:center}
+#ticon{width:76px;height:76px;border-radius:20px;display:grid;place-items:center;background:#fff;color:#0a0d16;grid-row:span 2;transition:background .3s,color .3s,transform .4s cubic-bezier(.3,1.6,.5,1)}
+#ticon.U{background:var(--you)}#ticon.L{background:linear-gradient(160deg,var(--run2),var(--run));color:#fff}#ticon.off{background:var(--bad);color:#fff}
+#ticon svg{width:56px;height:56px}
+#ticon b{font-size:46px;font-weight:900;line-height:1}
+#tdist{font-size:40px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+#tdist small{font-size:20px;font-weight:700;color:var(--mute);margin-inline-start:4px}
+#ttext{font-size:18px;font-weight:700;line-height:1.2}
+#troad{grid-column:1/-1;font-size:14px;color:var(--mute);display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:8px;margin-top:6px}
+#tnext{color:var(--ink);font-weight:600;white-space:nowrap}
+#turn.flash{animation:flash .7s}
+@keyframes flash{0%{transform:scale(1)}30%{transform:scale(1.03);box-shadow:0 0 0 3px var(--you),0 20px 60px rgba(0,0,0,.45)}100%{transform:scale(1)}}
+#banner{position:absolute;top:calc(var(--tb,176px) + 10px);left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 24px));border-radius:18px;padding:12px 16px;font-weight:600;font-size:15px;background:rgba(255,90,110,.92);color:#fff;box-shadow:0 10px 40px rgba(255,90,110,.35)}
+#banner.info{background:rgba(54,241,205,.92);color:#04201b}
+#side{position:absolute;right:calc(12px + var(--sr));top:calc(var(--fb,176px) + 14px);display:flex;flex-direction:column;gap:10px}
+.fab{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:12px;font-weight:700}
+.fab svg{width:24px;height:24px}
+.fab[aria-pressed=false]{opacity:.55}
+#recenter{position:absolute;left:50%;bottom:calc(196px + var(--sb));transform:translateX(-50%);border-radius:999px;padding:0 18px;min-height:46px;font-weight:700;display:flex;gap:8px;align-items:center}
+#panel{position:absolute;left:calc(12px + var(--sl));right:calc(12px + var(--sr));bottom:calc(12px + var(--sb));max-width:560px;margin-inline:auto;border-radius:26px;padding:14px 16px 14px}
+#pbar{position:relative;display:flex;gap:2px;height:16px;border-radius:8px;overflow:hidden;margin-bottom:6px}
+#pbar i{position:relative;background:rgba(74,168,255,.18);font-style:normal;overflow:hidden}
+#pbar i.L{background:rgba(255,90,31,.22)}
+#pbar i u{position:absolute;inset:0 auto 0 0;background:var(--con);width:0;transition:width .6s}
+#pbar i.L u{background:linear-gradient(90deg,var(--run),var(--run2))}
+#pbar i em{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:11px;color:#fff;mix-blend-mode:screen}
+#where{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-bottom:10px;gap:10px;white-space:nowrap}
+#where span{overflow:hidden;text-overflow:ellipsis}#whereA{flex:none}
+#where b{color:var(--ink);font-weight:700}
+#stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px}
+#stats b{display:block;font-size:22px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+#stats span{font-size:12px;color:var(--mute)}
+#ctl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#ctl .btn{min-height:48px;font-size:16px}
+#simbar{display:flex;gap:6px;align-items:center;margin-bottom:10px;font-size:13px;color:var(--mute);flex-wrap:wrap}
+#simbar .chip{min-height:34px;padding:0 12px;font-size:13px}
+#gpsdot{position:absolute;left:calc(12px + var(--sl));top:calc(var(--fb,176px) + 14px);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;display:flex;gap:6px;align-items:center}
+#gpsdot i{width:8px;height:8px;border-radius:50%;background:var(--mute)}
+#gpsdot.ok i{background:var(--you);box-shadow:0 0 10px var(--you)}#gpsdot.weak i{background:#ffc34d}#gpsdot.bad i{background:var(--bad)}
+
+/* modal + finish */
+.modal{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:rgba(3,5,10,.55);padding:20px}
+.modal>div{width:min(420px,100%);border-radius:26px;padding:24px;display:grid;gap:14px}
+.modal h2{margin:0;font-size:26px;line-height:1.1}
+#finish h2{font-size:clamp(40px,10vw,64px);font-weight:900;font-stretch:120%;line-height:.95;background:linear-gradient(180deg,#fff,var(--gold) 55%,var(--run));-webkit-background-clip:text;background-clip:text;color:transparent}
+#toast{position:fixed;z-index:8;left:50%;top:42%;transform:translate(-50%,-50%) scale(.6);opacity:0;pointer-events:none;text-align:center;transition:all .5s cubic-bezier(.3,1.6,.5,1)}
+#toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#toast b{display:block;font-size:110px;line-height:.9;font-weight:900;font-stretch:125%;color:#fff;text-shadow:0 0 30px var(--run),0 0 80px var(--run)}
+#toast span{font-size:20px;font-weight:800;text-shadow:0 2px 20px #000}
+#load{position:fixed;inset:0;display:grid;place-items:center;z-index:10;background:var(--bg);font-weight:700;transition:opacity .6s}
+#load.gone{opacity:0;pointer-events:none}
+#drop{position:fixed;inset:0;z-index:11;display:grid;place-items:center;background:rgba(255,90,31,.18);border:3px dashed var(--run);font-size:28px;font-weight:800}
+@media(max-width:899px){#intro{top:auto;left:calc(10px + var(--sl));right:calc(10px + var(--sr));width:auto;bottom:calc(10px + var(--sb));max-height:min(60vh,620px);padding:20px 18px 18px;gap:14px;border-radius:26px}#rname{font-size:64px}.figs b{font-size:22px}}
+@media(min-width:900px){#turn{left:auto;right:calc(20px + var(--sr));margin:0;width:500px}#panel{left:auto;right:calc(20px + var(--sr));margin:0;width:500px}#banner{left:auto;right:20px;transform:none;width:500px}#side{left:auto;right:540px;top:calc(20px + var(--st))}#gpsdot{left:20px;top:20px}#recenter{left:auto;right:180px;bottom:220px;transform:none}}
+@media(max-height:700px){#tdist{font-size:32px}#ticon{width:60px;height:60px}#turn{grid-template-columns:60px minmax(0,1fr)}#ticon svg{width:44px;height:44px}#stats b{font-size:18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="3D map of the route with your live position" tabindex="0"></canvas>
+<div id="load">Loading the route…</div>
+
+<section id="intro" class="glass" aria-label="Route overview">
+  <div>
+    <div class="kick" id="kick">GPS art run · Uttara, Dhaka</div>
+    <h1 id="rname">JEBA</h1>
+  </div>
+  <div class="figs" id="figs"></div>
+  <div class="strip" id="strip" aria-hidden="true"></div>
+  <div id="resume" hidden><span id="resumeTxt"></span><button class="btn" id="bResume">Resume</button></div>
+  <div>
+    <div class="lab">Start from</div>
+    <div class="chips" id="startAt" role="group" aria-label="Start from"></div>
+  </div>
+  <div class="acts">
+    <button class="btn main" id="bStart"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z"/></svg>Start run with my GPS</button>
+    <div class="row">
+      <button class="btn" id="bFly"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Fly-through</button>
+      <button class="btn" id="bSim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z" fill="currentColor"/></svg>Simulate</button>
+    </div>
+    <label class="btn" id="bLoad" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3m0 0L7 8m5-5l5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span id="bLoadTxt">Load another route (GPX)</span><input type="file" id="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden></label>
+    <button class="btn" id="bBack" hidden>Back to JEBA</button>
+  </div>
+  <div class="warn" id="gpsWarn" hidden></div>
+  <div class="ends" id="ends"></div>
+
+  <p class="note" id="introNote">Your location stays on this phone. Nothing is sent anywhere. Keep this page open with the screen on while you run; the page asks your phone to keep the screen awake. Drag to move the map, pinch or scroll to zoom, two fingers to turn and tilt.</p>
+</section>
+
+<div id="hud" hidden>
+  <div id="turn" class="glass" aria-live="polite">
+    <div id="ticon"></div>
+    <div id="tdist">–</div>
+    <div id="ttext">Waiting for GPS…</div>
+    <div id="troad"><span id="troadN"></span><span id="tnext"></span></div>
+  </div>
+  <div id="banner" hidden></div>
+  <div id="gpsdot" class="glass"><i></i><span id="gpsTxt">GPS</span></div>
+  <div id="side">
+    <button class="fab glass" id="bCam" aria-label="Change view"><span id="camTxt">3D</span></button>
+    <button class="fab glass" id="bVoice" aria-pressed="true" aria-label="Voice prompts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path id="vwave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+    <button class="fab glass" id="bMap" aria-label="Map style"><span id="mapTxt">Roads</span></button>
+  </div>
+  <button id="recenter" class="glass" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Recenter</button>
+  <div id="panel" class="glass">
+    <div id="simbar" hidden><span id="simLbl">Simulated run</span><span class="chips" id="simSpd"></span></div>
+    <div id="pbar"></div>
+    <div id="where"><span id="whereA"><b>Getting ready</b></span><span id="whereB"></span></div>
+    <div id="stats">
+      <div><b id="sDone">0.00</b><span>km done</span></div>
+      <div><b id="sLeft">–</b><span>km left</span></div>
+      <div><b id="sTime">0:00</b><span>time</span></div>
+      <div><b id="sPace">–</b><span>pace /km</span></div>
+    </div>
+    <div id="ctl">
+      <button class="btn" id="bPause">Pause</button>
+      <button class="btn" id="bEnd">End</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="mEnd" hidden><div class="glass">
+  <h2>End this run?</h2>
+  <p class="muted" style="margin:0">Your progress on this phone will be cleared. You can also go back and keep running.</p>
+  <div class="acts"><button class="btn main" id="bEndYes">End run</button><button class="btn" id="bEndNo">Keep running</button></div>
+</div></div>
+
+<div class="modal" id="finish" hidden><div class="glass">
+  <div class="kick" id="finKick">Finished</div>
+  <h2 id="finTitle">You wrote JEBA</h2>
+  <div class="figs" id="finFigs"></div>
+  <div class="acts">
+    <div class="row"><button class="btn" id="bGpx">Download my track</button><button class="btn" id="bCopy">Copy GPX</button></div>
+    <button class="btn main" id="bFinClose">Done</button>
+  </div>
+  <p class="note" id="finNote" style="margin:0"></p>
+</div></div>
+
+<div id="toast"><b id="toastB"></b><span id="toastS"></span></div>
+<div id="drop" hidden>Drop the GPX file to load it</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="nav.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
