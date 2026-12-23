@@ -18,9 +18,11 @@
 
   function build(data) {
     // data: {name, title?, pts:[[lat,lon]], parts?:[{kind,letter,i0,i1}], steps?:[{d,m,road,en}], wpts?:[{lat,lon,name}]}
+    // data.xy (local metres) + data.proj lets a planned street path be built in the same frame as the map
+    if (data.xy) data = { ...data, pts: data.xy.map(([x, z]) => data.proj.inv(x, z)) };
     const raw = data.pts.filter((p, i, a) => i === 0 || p[0] !== a[i - 1][0] || p[1] !== a[i - 1][1]);
     let la = 0, lo = 0; raw.forEach(p => { la += p[0]; lo += p[1]; });
-    const pr = projector(la / raw.length, lo / raw.length);
+    const pr = data.proj || projector(la / raw.length, lo / raw.length);
     const P = []; let d = 0;
     raw.forEach((p, i) => {
       const [x, z] = pr.fwd(p[0], p[1]);
@@ -199,6 +201,6 @@
     }
   }
 
-  const API = { build, Tracker, pointAt, headingAround, bearing, wrap, compass, projector };
+  const API = { build, Tracker, pointAt, headingAround, bearing, wrap, compass, projector, simplify };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Nav = API;
 })(typeof self !== 'undefined' ? self : this);
